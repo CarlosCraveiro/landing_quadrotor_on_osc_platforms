@@ -17,4 +17,6 @@ import Pkg; Pkg.activate(@__DIR__);
     Pkg.add("StaticArrays");
 
 #    Pkg.add("Metaheuristics"); To a future work on optimizing Q and R choice to reduce land time
+
+    Pkg.add("NPZ");
 Pkg.instantiate()

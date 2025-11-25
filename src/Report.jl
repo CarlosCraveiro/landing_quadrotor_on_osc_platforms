@@ -16,26 +16,26 @@ function plot_state(index::Int, label::String, unit::String, out, out_lqr, thist
     # --- Create plot ---
     plt = plot(thist_sampled, state_mpc_sampled, label = "$label - MPC", lw = 2)
     plot!(plt, thist_sampled, state_lqr_sampled, label = "$label - LQR", lw = 2)
-    plot!(plt, thist_sampled, state_ref_sampled, label = "Trajetória de referência", lw = 2, ls = :dash, color = :black)
-    plot!(plt, thist_sampled, state_plat_sampled, label = "Plataforma", lw = 2, color = :green)
+    plot!(plt, thist_sampled, state_ref_sampled, label = "Ref. traject", lw = 2, ls = :dash, color = :black)
+    plot!(plt, thist_sampled, state_plat_sampled, label = "Osc. Platf", lw = 2, color = :green)
 
     # Scatter points for landing marks
     scatter!([out.land_time], [out.x_quad[index, out.land_mark]],
-         label = "Pouso MPC", color = :red, markersize = 4)
+         label = "MPC Landmark", color = :red, markersize = 4)
     scatter!([out_lqr.land_time], [out_lqr.x_quad[index, out_lqr.land_mark]],
-        label = "Pouso LQR", color = :purple, markersize = 4)
+        label = "LQR Landmark", color = :purple, markersize = 4)
 
     # Labels and title
-    xlabel!(plt, "Tempo (s)")
-    ylabel!(plt, "Estado $label [$unit]")
-    title!(plt, "Evolução do estado $label (MPC vs LQR)")
-    savefig("plots/estado_$label.svg")
+    xlabel!(plt, "Time (s)")
+    ylabel!(plt, "State $label [$unit]")
+    title!(plt, "State Evolution $label (MPC vs LQR)")
+    savefig("plots/state_$label.svg")
     
     return plt
 end
 
 function plot_attitude_error(out, out_lqr, thist; max_points::Int=1000, show_ref_line::Bool=true, 
-                                title_str::AbstractString="Erro de atitude — qtorp(L(q_ref)' * q)")
+                                title_str::AbstractString="Atutitude Error — qtorp(L(q_ref)' * q)")
     # =================== Parâmetros de amostragem ===================
     max_points = 1000
     stride = max(1, floor(Int, length(thist) / max_points))
@@ -106,19 +106,19 @@ function plot_attitude_error(out, out_lqr, thist; max_points::Int=1000, show_ref
     end
 
     # Linha de referência (zero)
-    hline!(plt, [0.0], ls=:dot, label="Referência")
+    hline!(plt, [0.0], ls=:dot, label="Reference")
 
     # Marcadores de pouso
     for i in 1:3
-        scatter!(plt, [out.land_time],     [e_mpc_land[i]], label = "Pouso MPC ($(comp_labels[i]))",
+        scatter!(plt, [out.land_time],     [e_mpc_land[i]], label = "Landing MPC ($(comp_labels[i]))",
             color=:red, markersize=4)
-        scatter!(plt, [out_lqr.land_time], [e_lqr_land[i]], label = "Pouso LQR ($(comp_labels[i]))",
+        scatter!(plt, [out_lqr.land_time], [e_lqr_land[i]], label = "Landing LQR ($(comp_labels[i]))",
             color=:purple, markersize=4)
     end
 
-    xlabel!(plt, "Tempo (s)")
-    ylabel!(plt, "Erro de atitude (vetor de Gibbs)")
-    title!(plt, "Erro de atitude — qtorp(L(q_ref)' * q): MPC vs LQR")
+    xlabel!(plt, "Time (s)")
+    ylabel!(plt, "Atitude error (Gibbs vector)")
+    title!(plt, "Atitude error — qtorp(L(q_ref)' * q): MPC vs LQR")
     savefig("plots/atitude.svg")
     return plt
 end
@@ -152,10 +152,10 @@ function plot_u(index::Int, out, out_lqr, thist, model, max_points::Int = 1000)
     hline!(plt, [umin], label = "u$(index) min", ls = :dash)
     hline!(plt, [umax], label = "u$(index) max", ls = :dash)
 
-    xlabel!(plt, "Tempo")
-    ylabel!(plt, "Comando de controle u$(index)")
-    title!(plt, "Entrada de controle $(index) (MPC vs LQR) + Limites")
+    xlabel!(plt, "Time (s)")
+    ylabel!(plt, "Control Input u$(index)")
+    title!(plt, "Control Input $(index) (MPC vs LQR) + Limits")
 
-    savefig("plots/control_input_$(index).svg")
+    savefig("plots/control_input_$(index)_en.svg")
     return plt
 end

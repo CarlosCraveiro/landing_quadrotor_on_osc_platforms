@@ -1,3 +1,4 @@
 .Trash-0/
 notebooks/plots/*
 .ipynb_checkpoints/
+*.zip

@@ -229,6 +229,9 @@ function mpc_controller(
     #Solve QP
     results = OSQP.solve!(prob)
     
+    # loga as métricas
+    log_osqp_results(OSQP_LOGFILE, t, results)
+    
     # Check solver status
     if results.info.status != :Solved
         @printf("OSQP returned with status: %s\n", results.info.status)

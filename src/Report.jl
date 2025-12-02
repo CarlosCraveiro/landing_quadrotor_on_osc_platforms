@@ -1,5 +1,31 @@
 using Plots
 
+const OSQP_LOGFILE = "osqp_log.csv"
+
+function init_osqp_log(filename::String)
+    # Só cria e escreve o cabeçalho se o arquivo ainda não existir
+    if !isfile(filename)
+        open(filename, "w") do io
+            println(io, "k,iter,status,obj_val,solve_time")
+        end
+    end
+end
+
+function log_osqp_results(filename::String, k, results)
+    info = results.info
+
+    open(filename, "a") do io
+        # status pode ser Symbol; coloco entre aspas por segurança
+        println(io,
+            "$(k)," *
+            "$(info.iter)," *
+            "\"$(info.status)\"," *
+            "$(info.obj_val)," *
+            "$(info.solve_time)"
+        )
+    end
+end
+
 function plot_state(index::Int, label::String, unit::String, out, out_lqr, thist; max_points::Int = 1000)
     # Compute stride for downsampling
     stride = max(1, floor(Int, length(thist) / max_points))
@@ -14,21 +40,21 @@ function plot_state(index::Int, label::String, unit::String, out, out_lqr, thist
     state_plat_sampled = out.x_plat[index, 1:stride:end]
 
     # --- Create plot ---
-    plt = plot(thist_sampled, state_mpc_sampled, label = "$label - MPC", lw = 2)
-    plot!(plt, thist_sampled, state_lqr_sampled, label = "$label - LQR", lw = 2)
+    plt = plot(thist_sampled, state_mpc_sampled, label = "$label - MPC OSQP", lw = 2)
+    plot!(plt, thist_sampled, state_lqr_sampled, label = "$label - MPC qpOASES", lw = 2)
     plot!(plt, thist_sampled, state_ref_sampled, label = "Ref. traject", lw = 2, ls = :dash, color = :black)
     plot!(plt, thist_sampled, state_plat_sampled, label = "Osc. Platf", lw = 2, color = :green)
 
     # Scatter points for landing marks
     scatter!([out.land_time], [out.x_quad[index, out.land_mark]],
-         label = "MPC Landmark", color = :red, markersize = 4)
+         label = "OSQP Landmark", color = :red, markersize = 4)
     scatter!([out_lqr.land_time], [out_lqr.x_quad[index, out_lqr.land_mark]],
-        label = "LQR Landmark", color = :purple, markersize = 4)
+        label = "qpOASES Landmark", color = :purple, markersize = 4)
 
     # Labels and title
     xlabel!(plt, "Time (s)")
     ylabel!(plt, "State $label [$unit]")
-    title!(plt, "State Evolution $label (MPC vs LQR)")
+    title!(plt, "State Evolution $label (OSQP vs qpOASES)")
     savefig("plots/state_$label.svg")
     
     return plt
@@ -97,12 +123,12 @@ function plot_attitude_error(out, out_lqr, thist; max_points::Int=1000, show_ref
 
     # Curvas MPC (linha contínua)
     for i in 1:3
-        plot!(plt, t, e_mpc[i, :], lw=2, label = "$(comp_labels[i]) MPC")
+        plot!(plt, t, e_mpc[i, :], lw=2, label = "$(comp_labels[i]) MPC OSQP")
     end
 
     # Curvas LQR (linha tracejada)
     for i in 1:3
-        plot!(plt, t, e_lqr[i, :], lw=2, ls=:dash, label = "$(comp_labels[i]) LQR")
+        plot!(plt, t, e_lqr[i, :], lw=2, ls=:dash, label = "$(comp_labels[i]) MPC qpOASES")
     end
 
     # Linha de referência (zero)
@@ -110,15 +136,15 @@ function plot_attitude_error(out, out_lqr, thist; max_points::Int=1000, show_ref
 
     # Marcadores de pouso
     for i in 1:3
-        scatter!(plt, [out.land_time],     [e_mpc_land[i]], label = "Landing MPC ($(comp_labels[i]))",
+        scatter!(plt, [out.land_time],     [e_mpc_land[i]], label = "Landing MPC OSQP ($(comp_labels[i]))",
             color=:red, markersize=4)
-        scatter!(plt, [out_lqr.land_time], [e_lqr_land[i]], label = "Landing LQR ($(comp_labels[i]))",
+        scatter!(plt, [out_lqr.land_time], [e_lqr_land[i]], label = "Landing MPC qpOASES ($(comp_labels[i]))",
             color=:purple, markersize=4)
     end
 
     xlabel!(plt, "Time (s)")
     ylabel!(plt, "Atitude error (Gibbs vector)")
-    title!(plt, "Atitude error — qtorp(L(q_ref)' * q): MPC vs LQR")
+    title!(plt, "Atitude error — qtorp(L(q_ref)' * q): MPC OSQP vs MPC qpOASES")
     savefig("plots/atitude.svg")
     return plt
 end
@@ -145,8 +171,8 @@ function plot_u(index::Int, out, out_lqr, thist, model, max_points::Int = 1000)
     umax = model.umax[index]
 
     # Plot
-    plt = plot(t, u_mpc, label = "u$(index) MPC", lw = 2)
-    plot!(plt, t, u_lqr, label = "u$(index) LQR", lw = 2)
+    plt = plot(t, u_mpc, label = "u$(index) MPC OSQP", lw = 2)
+    plot!(plt, t, u_lqr, label = "u$(index) MPC qpOASES", lw = 2)
 
     # Add horizontal lines for limits
     hline!(plt, [umin], label = "u$(index) min", ls = :dash)
@@ -154,7 +180,7 @@ function plot_u(index::Int, out, out_lqr, thist, model, max_points::Int = 1000)
 
     xlabel!(plt, "Time (s)")
     ylabel!(plt, "Control Input u$(index)")
-    title!(plt, "Control Input $(index) (MPC vs LQR) + Limits")
+    title!(plt, "Control Input $(index) (OSQP vs qpOASES) + Limits")
 
     savefig("plots/control_input_$(index)_en.svg")
     return plt
